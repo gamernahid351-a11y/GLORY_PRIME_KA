@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Zone Squad Control</title>
+<title>MEHEDI x</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0e1116">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Zone">
+<meta name="apple-mobile-web-app-title" content="MEHEDI x">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -95,12 +95,56 @@
   .toast{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:9px 14px;max-width:340px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
   .toast.bad{border-left-color:var(--red)} .toast.good{border-left-color:var(--green2)}
   @media(max-width:520px){ .stats{grid-template-columns:repeat(3,1fr)} .grid{grid-template-columns:1fr} #guild{width:100%} }
+
+  /* ===== MEHEDI x — premium glow theme ===== */
+  :root{
+    --bg:#06060d; --panel:rgba(18,16,34,.72); --panel2:#1a1633; --line:rgba(150,110,255,.22);
+    --text:#eceaff; --mute:#9a95bd; --green:#7c3aed; --green2:#00f5d4; --blue:#38bdf8; --violet:#c084fc;
+    --glow:0 0 14px rgba(168,85,247,.45),0 0 34px rgba(56,189,248,.18);
+  }
+  html,body{background:radial-gradient(1100px 600px at 12% -10%,rgba(124,58,237,.28),transparent 60%),
+    radial-gradient(900px 520px at 95% 0%,rgba(0,245,212,.14),transparent 60%),
+    radial-gradient(800px 500px at 50% 110%,rgba(236,72,153,.14),transparent 60%),#06060d;
+    background-attachment:fixed;min-height:100vh}
+  header{background:rgba(8,6,20,.78);backdrop-filter:blur(14px) saturate(1.4);border-bottom:1px solid transparent;
+    border-image:linear-gradient(90deg,transparent,#a855f7,#00f5d4,#ec4899,transparent) 1;box-shadow:0 8px 30px rgba(124,58,237,.18)}
+  header h1{font-size:22px;font-weight:900;letter-spacing:3px;
+    background:linear-gradient(90deg,#c084fc,#00f5d4,#f472b6,#c084fc);background-size:300% 100%;
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
+    animation:shine 6s linear infinite;filter:drop-shadow(0 0 10px rgba(168,85,247,.7))}
+  header h1 small{font-size:11px;letter-spacing:2px;font-weight:600;margin-left:10px;-webkit-text-fill-color:var(--mute);color:var(--mute);filter:none}
+  @keyframes shine{to{background-position:300% 0}}
+  .panel,.card{border-radius:16px;backdrop-filter:blur(10px);box-shadow:0 0 0 1px rgba(255,255,255,.03) inset,0 10px 30px rgba(0,0,0,.45);
+    transition:box-shadow .25s,border-color .25s,transform .25s}
+  .panel:hover,.card:hover{border-color:rgba(168,85,247,.55);box-shadow:var(--glow),0 10px 30px rgba(0,0,0,.45)}
+  .card.running{border-color:rgba(0,245,212,.5);box-shadow:0 0 18px rgba(0,245,212,.2),0 10px 30px rgba(0,0,0,.45)}
+  .panel h2{color:#c4b5fd;text-shadow:0 0 10px rgba(168,85,247,.7)}
+  .chip{background:rgba(30,24,60,.7);border-color:var(--line);box-shadow:0 0 10px rgba(124,58,237,.18)}
+  .chip b{color:#00f5d4;text-shadow:0 0 8px rgba(0,245,212,.8)}
+  .dot.on{background:#00f5d4;box-shadow:0 0 10px #00f5d4;animation:pulse 1.6s infinite}
+  .dot.off{box-shadow:0 0 8px var(--red)}
+  @keyframes pulse{50%{opacity:.45}}
+  input,select,textarea{background:rgba(6,6,16,.8);border-color:var(--line)}
+  input:focus,select:focus,textarea:focus{border-color:#a855f7;box-shadow:0 0 0 3px rgba(168,85,247,.25),0 0 16px rgba(168,85,247,.4)}
+  button{border-radius:10px;background:rgba(40,30,80,.7)}
+  button:hover{border-color:#a855f7;box-shadow:0 0 14px rgba(168,85,247,.55)}
+  button.primary{background:linear-gradient(135deg,#7c3aed,#06b6d4);border:0;color:#fff;box-shadow:0 0 18px rgba(124,58,237,.6)}
+  button.primary:hover{background:linear-gradient(135deg,#8b5cf6,#00f5d4);box-shadow:0 0 26px rgba(0,245,212,.6)}
+  button.danger:hover{box-shadow:0 0 14px rgba(248,81,73,.6)}
+  .pill.running{background:rgba(0,245,212,.12);color:#00f5d4;box-shadow:0 0 12px rgba(0,245,212,.45)}
+  .stat,.acc{background:rgba(6,6,16,.6);border-color:var(--line)}
+  .stat b{color:#e9d5ff;text-shadow:0 0 8px rgba(192,132,252,.7)}
+  .acc.live i{background:#00f5d4;box-shadow:0 0 8px #00f5d4}
+  #logBox{background:rgba(12,9,26,.95);box-shadow:var(--glow)} #logView{background:#05050b}
+  .toast{background:rgba(26,22,51,.95);box-shadow:var(--glow)}
+  ::-webkit-scrollbar{width:9px;height:9px} ::-webkit-scrollbar-thumb{background:#4c3a8f;border-radius:9px}
+  footer.brand{text-align:center;color:var(--mute);font-size:12px;letter-spacing:3px;padding:18px 0 30px;text-shadow:0 0 10px rgba(168,85,247,.6)}
 </style>
 </head>
 <body>
 
 <header>
-  <h1>ZONE <span>SQUAD</span> CONTROL</h1>
+  <h1>MEHEDI x<small>SQUAD CONTROL</small></h1>
   <div class="chips">
     <div class="chip"><span class="dot" id="conn"></span><span id="connTxt">connecting</span></div>
     <div class="chip">Squads<b id="hTotal">0</b></div>
@@ -173,6 +217,7 @@
   <section class="grid" id="grid"></section>
   <div class="empty" id="empty" style="display:none">No squads yet. Enter a Guild ID above and press <b>Generate &amp; create</b>.</div>
 </main>
+<footer class="brand">MEHEDI x &bull; PREMIUM PANEL</footer>
 
 <div id="logWrap">
   <div id="logBox">
