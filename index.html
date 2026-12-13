@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zone Squad Control</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0e1116">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zone">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c2330; --line:#2a3342; --text:#e6edf3; --mute:#8b98a9;
+    --green:#2ea043; --green2:#3fb950; --amber:#d29922; --red:#f85149; --blue:#58a6ff; --violet:#a371f7;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{position:sticky;top:0;z-index:5;background:rgba(14,17,22,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);
+         padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+  header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.3px}
+  header h1 span{color:var(--green2)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:12px;color:var(--mute)}
+  .chip b{color:var(--text);margin-left:4px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px}
+  .dot.on{background:var(--green2)} .dot.off{background:var(--red)}
+  main{max-width:1280px;margin:0 auto;padding:16px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+  .panel h2{font-size:13px;margin:0 0 10px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+  input,select,textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--blue)}
+  input[type=number]{width:90px}
+  #guild{width:210px}
+  textarea{width:100%;min-height:80px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;resize:vertical}
+  .check{flex-direction:row;align-items:center;gap:6px;color:var(--text);padding-bottom:9px}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;transition:.12s}
+  button:hover{border-color:var(--blue)} button:active{transform:scale(.97)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  button.primary:hover{background:var(--green2)}
+  button.danger{color:var(--red)} button.danger:hover{border-color:var(--red)}
+  button.small{padding:5px 10px;font-size:12px}
+  details summary{cursor:pointer;color:var(--blue);font-size:13px;margin-top:12px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .toolbar .sp{flex:1}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .card.running{border-color:#245c33}
+  .card .top{display:flex;align-items:center;gap:8px}
+  .card .sid{font-weight:700;font-size:15px}
+  .pill{margin-left:auto;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.5px;
+        background:#2a3342;color:var(--mute)}
+  .pill.running{background:#12331c;color:var(--green2)}
+  .pill.starting,.pill.restarting,.pill.generating{background:#3a2d0c;color:var(--amber)}
+  .pill.error{background:#3d1514;color:var(--red)}
+  .guildrow{display:flex;gap:6px;align-items:center}
+  .guildrow input{flex:1;min-width:0;padding:5px 8px;font-size:12px}
+  .guildrow span{font-size:12px;color:var(--mute)}
+  .accs{display:flex;flex-wrap:wrap;gap:6px}
+  .acc{display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:12px}
+  .acc i{width:8px;height:8px;border-radius:50%;background:var(--mute);display:inline-block}
+  .acc.live i{background:var(--green2)} .acc.failed i{background:var(--red)} .acc.login i{background:var(--amber)}
+  .acc .lead{color:var(--amber)}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+  .stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 2px}
+  .stat b{display:block;font-size:16px}
+  .stat span{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.4px}
+  .err{color:var(--red);font-size:12px;word-break:break-word}
+  .actions{display:flex;flex-wrap:wrap;gap:6px}
+  #pwaBar{display:none;margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);
+          color:var(--mute);font-size:13px;gap:10px;align-items:center;flex-wrap:wrap}
+  #pwaBar.show{display:flex} #pwaBar.warn{border-color:#5a4a12;background:#241d08;color:#e3c565}
+  #pwaBar button{margin-left:auto}
+  header{padding-top:calc(10px + env(safe-area-inset-top))}
+  .empty{color:var(--mute);text-align:center;padding:36px 10px;border:1px dashed var(--line);border-radius:12px}
+  /* log modal */
+  #logWrap{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;z-index:20;padding:3vh 3vw}
+  #logWrap.open{display:block}
+  #logBox{height:100%;max-width:1100px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+  #logBox .bar{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  #logBox .bar b{font-size:14px}
+  #logBox .bar .sp{flex:1}
+  #logView{flex:1;overflow:auto;padding:10px 14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#0a0d12;white-space:pre-wrap;word-break:break-word}
+  #logView div{padding:0 0 1px}
+  #logView .t{color:#586374;margin-right:8px}
+  #logView .bad{color:var(--red)} #logView .good{color:var(--green2)} #logView .warn{color:var(--amber)}
+  #logView .info{color:var(--blue)} #logView .panelmsg{color:var(--violet)}
+  #toasts{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:8px;z-index:30}
+  .toast{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:9px 14px;max-width:340px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+  .toast.bad{border-left-color:var(--red)} .toast.good{border-left-color:var(--green2)}
+  @media(max-width:520px){ .stats{grid-template-columns:repeat(3,1fr)} .grid{grid-template-columns:1fr} #guild{width:100%} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ZONE <span>SQUAD</span> CONTROL</h1>
+  <div class="chips">
+    <div class="chip"><span class="dot" id="conn"></span><span id="connTxt">connecting</span></div>
+    <div class="chip">Squads<b id="hTotal">0</b></div>
+    <div class="chip">Running<b id="hRun">0</b></div>
+    <div class="chip">Matches<b id="hMatch">0</b></div>
+    <div class="chip">UDP active<b id="hUdp">0</b></div>
+  </div>
+</header>
+
+<main>
+  <div id="pwaBar"><span id="pwaMsg"></span><button id="pwaBtn" class="small primary" style="display:none">Install app</button></div>
+  <section class="panel">
+    <h2>New squads</h2>
+    <div class="row">
+      <label>Guild ID
+        <input id="guild" inputmode="numeric" placeholder="e.g. 3108107082" autocomplete="off">
+      </label>
+      <label>Squads
+        <input id="nsq" type="number" min="1" max="20" value="1">
+      </label>
+      <label>Accounts / squad
+        <select id="per"><option>4</option><option>3</option><option>2</option><option>1</option></select>
+      </label>
+      <label class="check"><input id="startNow" type="checkbox" checked> start immediately</label>
+      <button class="primary" id="btnCreate">Generate &amp; create</button>
+    </div>
+    <details>
+      <summary>Use existing accounts instead (uid:password per line, max 4 &mdash; first one is the leader)</summary>
+      <div style="margin-top:8px">
+        <textarea id="imp" placeholder="8563586696:PASSWORDHEX&#10;8563586704:PASSWORDHEX"></textarea>
+        <div style="margin-top:8px"><button id="btnImport">Create squad from these accounts</button></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel">
+    <h2>Settings (applies to all squads, saved in settings.json)</h2>
+    <details id="setBox">
+      <summary style="margin-top:0">Bio, emote, admins, auto-accept, gen region</summary>
+      <div class="row" style="margin-top:10px">
+        <label style="flex:1;min-width:220px">Bio text
+          <input id="sBio" autocomplete="off">
+        </label>
+        <label>Emote ID
+          <input id="sEmote" inputmode="numeric" style="width:150px" autocomplete="off">
+        </label>
+        <label>Gen region
+          <input id="sRegion" style="width:80px" autocomplete="off" placeholder="bd">
+        </label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label style="flex:1;min-width:220px">Admin UIDs (comma separated)
+          <input id="sAdmins" autocomplete="off">
+        </label>
+        <label class="check"><input id="sInvite" type="checkbox"> accept all team invites</label>
+        <label class="check"><input id="sFriend" type="checkbox"> auto accept friend</label>
+        <button class="primary" id="btnSave">Save settings</button>
+      </div>
+      <div style="color:var(--mute);font-size:12px;margin-top:8px">Bio / emote apply on the next login of a squad (Restart it). The rest apply immediately.</div>
+    </details>
+  </section>
+
+  <div class="toolbar">
+    <button id="btnStartAll">▶ Start all</button>
+    <button id="btnStopAll" class="danger">■ Stop all</button>
+    <span class="sp"></span>
+    <span style="color:var(--mute);font-size:12px">each squad is saved as <code>squads/&lt;guild&gt;_&lt;n&gt;.json</code></span>
+  </div>
+
+  <section class="grid" id="grid"></section>
+  <div class="empty" id="empty" style="display:none">No squads yet. Enter a Guild ID above and press <b>Generate &amp; create</b>.</div>
+</main>
+
+<div id="logWrap">
+  <div id="logBox">
+    <div class="bar">
+      <b id="logTitle">logs</b>
+      <label class="check" style="padding:0"><input id="autoscroll" type="checkbox" checked> auto-scroll</label>
+      <span class="sp"></span>
+      <button class="small" id="logCopy">Copy</button>
+      <button class="small" id="logClear">Clear</button>
+      <button class="small" id="logClose">Close</button>
+    </div>
+    <div id="logView"></div>
+  </div>
+</div>
+<div id="toasts"></div>
+
+<script>
+(function(){
+'use strict';
+const $ = (s, el) => (el || document).querySelector(s);
+let TOKEN = localStorage.getItem('zone_token') || '';
+const cards = new Map();          // squad id -> {el, refs}
+let busy = false;
+
+/* ---------- helpers ---------- */
+function toast(msg, kind){
+  const t = document.createElement('div');
+  t.className = 'toast ' + (kind || '');
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), 4200);
+}
+function fmtUp(s){
+  if (!s) return '-';
+  const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return h ? h+'h '+m+'m' : m ? m+'m '+x+'s' : x+'s';
+}
+async function api(path, opts){
+  opts = opts || {};
+  const o = {method: opts.method || 'GET', headers: {}};
+  if (TOKEN) o.headers['X-Token'] = TOKEN;
+  if (opts.body !== undefined){ o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opts.body); }
+  let r = await fetch(path, o);
+  if (r.status === 401){
+    const t = prompt('Panel token (ZONE_TOKEN):');
+    if (t === null) throw new Error('unauthorized');
+    TOKEN = t; localStorage.setItem('zone_token', t);
+    o.headers['X-Token'] = t;
+    r = await fetch(path, o);
+  }
+  let j;
+  try { j = await r.json(); } catch(e){ j = {ok:false, error:'bad response (HTTP '+r.status+')'}; }
+  if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP '+r.status));
+  return j;
+}
+async function act(label, fn){
+  try { const j = await fn(); toast(label, 'good'); refresh(); return j; }
+  catch(e){ toast(label + ' failed: ' + e.message, 'bad'); }
+}
+
+/* ---------- cards ---------- */
+function mkBtn(text, cls, fn){
+  const b = document.createElement('button');
+  b.textContent = text; b.className = 'small ' + (cls || ''); b.onclick = fn; return b;
+}
+function buildCard(id){
+  const el = document.createElement('div'); el.className = 'card';
+  const top = document.createElement('div'); top.className = 'top';
+  const sid = document.createElement('span'); sid.className = 'sid'; sid.textContent = '#' + id;
+  const pill = document.createElement('span'); pill.className = 'pill';
+  top.append(sid, pill);
+
+  const gr = document.createElement('div'); gr.className = 'guildrow';
+  const gl = document.createElement('span'); gl.textContent = 'Guild';
+  const gi = document.createElement('input'); gi.inputMode = 'numeric';
+  gi.oninput = () => { gi.dataset.dirty = '1'; };
+  const gb = mkBtn('Set', '', async () => {
+    const v = gi.value.trim();
+    if (!/^\d+$/.test(v)) return toast('Guild ID must be numbers only', 'bad');
+    await act('Guild set' , () => api('/api/squads/'+id+'/guild', {method:'POST', body:{guild_id:v}}));
+    delete gi.dataset.dirty;
+  });
+  gr.append(gl, gi, gb);
+
+  const accs = document.createElement('div'); accs.className = 'accs';
+  const stats = document.createElement('div'); stats.className = 'stats';
+  const sv = {};
+  [['matches','Matches'],['udp','UDP live'],['cycles','Cycles'],['up','Uptime'],['rs','Restarts']].forEach(([k,l]) => {
+    const s = document.createElement('div'); s.className = 'stat';
+    const b = document.createElement('b'); b.textContent = '0';
+    const sp = document.createElement('span'); sp.textContent = l;
+    s.append(b, sp); stats.appendChild(s); sv[k] = b;
+  });
+  const err = document.createElement('div'); err.className = 'err';
+  const acts = document.createElement('div'); acts.className = 'actions';
+  const bStart = mkBtn('▶ Start', '', () => act('Started '+id, () => api('/api/squads/'+id+'/start', {method:'POST'})));
+  const bStop  = mkBtn('■ Stop', 'danger', () => act('Stopped '+id, () => api('/api/squads/'+id+'/stop', {method:'POST'})));
+  const bRe    = mkBtn('↻ Restart', '', () => act('Restarted '+id, () => api('/api/squads/'+id+'/restart', {method:'POST'})));
+  const bLog   = mkBtn('Logs', '', () => openLogs(id));
+  const bDel   = mkBtn('Delete', 'danger', () => {
+    if (confirm('Delete squad '+id+' and its file?')) act('Deleted '+id, () => api('/api/squads/'+id, {method:'DELETE'}));
+  });
+  acts.append(bStart, bStop, bRe, bLog, bDel);
+
+  el.append(top, gr, accs, stats, err, acts);
+  return {el, refs:{pill, gi, accs, sv, err, bStart, bStop, bRe}};
+}
+function updateCard(c, s){
+  const r = c.refs;
+  c.el.className = 'card ' + s.status;
+  r.pill.className = 'pill ' + s.status;
+  r.pill.textContent = s.status;
+  if (document.activeElement !== r.gi && !r.gi.dataset.dirty) r.gi.value = s.guild_id;
+  // accounts
+  r.accs.textContent = '';
+  s.accounts.forEach((a, i) => {
+    const d = document.createElement('div'); d.className = 'acc ' + a.state;
+    const dot = document.createElement('i');
+    const nm = document.createElement('span'); nm.textContent = a.nickname || a.uid;
+    d.title = 'uid ' + a.uid + ' - ' + a.state;
+    d.append(dot, nm);
+    if (i === 0){ const l = document.createElement('span'); l.className = 'lead'; l.textContent = '★'; l.title = 'leader (starts the match)'; d.appendChild(l); }
+    r.accs.appendChild(d);
+  });
+  if (!s.accounts.length){ const e = document.createElement('span'); e.style.color = 'var(--mute)'; e.textContent = s.status === 'generating' ? 'generating accounts…' : 'no accounts'; r.accs.appendChild(e); }
+  r.sv.matches.textContent = s.matches;
+  r.sv.udp.textContent = s.udp_active;
+  r.sv.cycles.textContent = s.cycles;
+  r.sv.up.textContent = fmtUp(s.uptime);
+  r.sv.rs.textContent = s.restarts;
+  r.err.textContent = s.error ? '⚠ ' + s.error : '';
+  const live = ['running','starting','restarting'].includes(s.status);
+  r.bStart.disabled = live || s.status === 'generating' || !s.accounts.length;
+  r.bStop.disabled = !live;
+  r.bRe.disabled = s.status === 'generating' || !s.accounts.length;
+}
+
+/* ---------- refresh ---------- */
+async function refresh(){
+  if (busy) return; busy = true;
+  try {
+    const j = await api('/api/squads');
+    $('#conn').className = 'dot on'; $('#connTxt').textContent = 'online';
+    const seen = new Set();
+    let run = 0, match = 0, udp = 0;
+    j.squads.forEach(s => {
+      seen.add(s.id);
+      let c = cards.get(s.id);
+      if (!c){ c = buildCard(s.id); cards.set(s.id, c); $('#grid').appendChild(c.el); }
+      updateCard(c, s);
+      if (s.status === 'running') run++;
+      match += s.matches; udp += s.udp_active;
+    });
+    for (const [id, c] of cards){ if (!seen.has(id)){ c.el.remove(); cards.delete(id); } }
+    $('#hTotal').textContent = j.squads.length; $('#hRun').textContent = run;
+    $('#hMatch').textContent = match; $('#hUdp').textContent = udp;
+    $('#empty').style.display = j.squads.length ? 'none' : 'block';
+  } catch(e){
+    $('#conn').className = 'dot off'; $('#connTxt').textContent = 'offline';
+  } finally { busy = false; }
+}
+
+/* ---------- create / import ---------- */
+$('#btnCreate').onclick = async () => {
+  const g = $('#guild').value.trim();
+  if (!/^\d+$/.test(g)) return toast('Enter a numeric Guild ID', 'bad');
+  const btn = $('#btnCreate'); btn.disabled = true;
+  await act('Creating squads…', () => api('/api/squads', {method:'POST', body:{
+    guild_id: g, squads: parseInt($('#nsq').value, 10) || 1,
+    per_squad: parseInt($('#per').value, 10) || 4, start: $('#startNow').checked }}));
+  btn.disabled = false;
+};
+$('#btnImport').onclick = async () => {
+  const g = $('#guild').value.trim();
+  if (!/^\d+$/.test(g)) return toast('Enter a numeric Guild ID first', 'bad');
+  const accounts = [];
+  $('#imp').value.split(/\r?\n/).forEach(line => {
+    const p = line.trim().split(/[\s:,;|]+/);
+    if (p.length >= 2 && /^\d+$/.test(p[0])) accounts.push({uid: p[0], password: p[1]});
+  });
+  if (!accounts.length) return toast('Format: uid:password (one per line)', 'bad');
+  await act('Squad created from existing accounts', () => api('/api/squads/import', {method:'POST', body:{
+    guild_id: g, accounts, start: $('#startNow').checked }}));
+  $('#imp').value = '';
+};
+$('#btnStartAll').onclick = () => act('Start all', () => api('/api/squads/start_all', {method:'POST'}));
+$('#btnStopAll').onclick  = () => { if (confirm('Stop every squad?')) act('Stop all', () => api('/api/squads/stop_all', {method:'POST'})); };
+
+/* ---------- live logs ---------- */
+let logId = null, logSeq = 0, logTimer = null;
+const LV = $('#logView');
+function lineClass(m){
+  const x = m.toLowerCase();
+  if (m.startsWith('[PANEL]') || m.startsWith('[GEN]')) return 'panelmsg';
+  if (/(fail|error|exception|timeout|refused|traceback)/.test(x)) return 'bad';
+  if (/(match found|live!|all .* joined|\bconnected\b|saved)/.test(x)) return 'good';
+  if (/(restart|reconnect|retry|waiting|\boff\b)/.test(x)) return 'warn';
+  if (/(creating|starting|queue|team)/.test(x)) return 'info';
+  return '';
+}
+function addLines(lines){
+  const near = LV.scrollHeight - LV.scrollTop - LV.clientHeight < 80;
+  lines.forEach(l => {
+    const d = document.createElement('div');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = l.t;
+    const m = document.createElement('span'); const c = lineClass(l.m); if (c) m.className = c; m.textContent = l.m;
+    d.append(t, m); LV.appendChild(d);
+  });
+  while (LV.childElementCount > 1500) LV.removeChild(LV.firstChild);
+  if ($('#autoscroll').checked && near) LV.scrollTop = LV.scrollHeight;
+}
+async function pollLogs(){
+  if (!logId) return;
+  try {
+    const j = await api('/api/squads/' + logId + '/logs?since=' + logSeq);
+    if (j.lines.length){ addLines(j.lines); logSeq = j.lines[j.lines.length-1].n; }
+  } catch(e){}
+  if (logId) logTimer = setTimeout(pollLogs, 1000);
+}
+function openLogs(id){
+  logId = id; logSeq = 0; LV.textContent = '';
+  $('#logTitle').textContent = 'Logs - squad #' + id;
+  $('#logWrap').classList.add('open');
+  clearTimeout(logTimer); pollLogs();
+  setTimeout(() => { LV.scrollTop = LV.scrollHeight; }, 400);
+}
+function closeLogs(){ logId = null; clearTimeout(logTimer); $('#logWrap').classList.remove('open'); }
+$('#logClose').onclick = closeLogs;
+$('#logClear').onclick = () => { LV.textContent = ''; };
+$('#logCopy').onclick = () => {
+  const txt = Array.from(LV.children).map(d => d.textContent).join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+    () => toast('Logs copied', 'good'), () => toast('Copy not available', 'bad'));
+};
+$('#logWrap').addEventListener('click', e => { if (e.target.id === 'logWrap') closeLogs(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLogs(); });
+
+/* ---------- settings ---------- */
+async function loadSettings(){
+  try {
+    const j = (await api('/api/settings')).settings;
+    $('#sBio').value = j.bio_text; $('#sEmote').value = j.default_emote_id;
+    $('#sRegion').value = j.gen_region; $('#sAdmins').value = j.admin_uids.join(', ');
+    $('#sInvite').checked = !!j.accept_all_team_invite; $('#sFriend').checked = !!j.auto_accept_friend;
+  } catch(e){}
+}
+$('#btnSave').onclick = () => act('Settings saved', () => api('/api/settings', {method:'POST', body:{
+  bio_text: $('#sBio').value, default_emote_id: $('#sEmote').value.trim(),
+  gen_region: $('#sRegion').value.trim(), admin_uids: $('#sAdmins').value,
+  accept_all_team_invite: $('#sInvite').checked, auto_accept_friend: $('#sFriend').checked }}));
+
+/* ---------- PWA ---------- */
+(function pwa(){
+  const bar = $('#pwaBar'), msg = $('#pwaMsg'), btn = $('#pwaBtn');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const local = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  if (standalone) return;
+  if (!window.isSecureContext && !local){
+    // browsers only allow install + service workers on https (or localhost)
+    msg.textContent = 'Install as app needs HTTPS. Open this panel over https:// (see README: Caddy / --cert) '
+                    + '- it works fine as a normal page over http.';
+    bar.className = 'show warn';
+    return;
+  }
+  if ('serviceWorker' in navigator){
+    navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(e => console.warn('sw', e));
+  }
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferred = e;
+    msg.textContent = 'Install Zone as an app on this device.';
+    btn.style.display = ''; bar.className = 'show';
+  });
+  btn.onclick = async () => {
+    if (!deferred) return;
+    deferred.prompt(); await deferred.userChoice; deferred = null; bar.className = '';
+  };
+  window.addEventListener('appinstalled', () => { bar.className = ''; toast('App installed', 'good'); });
+  // iOS Safari has no install event: show the manual hint once
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (ios && !localStorage.getItem('zone_ios_hint')){
+    msg.textContent = 'iPhone: tap Share, then "Add to Home Screen" to install.';
+    bar.className = 'show'; localStorage.setItem('zone_ios_hint', '1');
+    setTimeout(() => { if (bar.className === 'show') bar.className = ''; }, 12000);
+  }
+})();
+
+refresh();
+loadSettings();
+setInterval(refresh, 2000);
+})();
+</script>
+</body>
+</html>
