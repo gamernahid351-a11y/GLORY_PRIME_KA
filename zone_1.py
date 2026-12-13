@@ -4193,53 +4193,87 @@ def _pb_str(f, k):
     v = f.get(k, [b""])[0]
     return v.decode("utf-8", "replace") if isinstance(v, (bytes, bytearray)) else str(v)
 
+CLAN_API_HOST = "https://clientbp.ppmainecoonghj.com"
+
 async def get_clan_info(jwt_token, server_url, release_version, clan_id):
-    """GetClanMainPageInfo + GetClanMembers -> {clan fields, members:[...]} or None."""
+    """GetClanMainPageInfo + GetClanMembers -> clan dict (with members[], sorted by weekly glory) or None.
+    Tries the known clan host first, then the account's own server_url."""
     payload = encrypt_aes(encode_protobuf({"1": int(clan_id), "2": 1}))
-    headers = {
-        "Accept": "*/*", "Authorization": f"Bearer {jwt_token}",
+    hdrs_main = {
+        "User-Agent": "UnityPlayer/2022.3.47f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
+        "Accept": "*/*", "Accept-Encoding": "deflate, gzip",
+        "Authorization": f"Bearer {jwt_token}",
         "Content-Type": "application/x-www-form-urlencoded",
-        "ReleaseVersion": str(release_version),
+        "X-GA": "v1 1", "X-GA-SV": str(int(time.time())),
+        "ReleaseVersion": str(release_version or "OB55"),
+        "X-Unity-Version": "2022.3.47f1",
+    }
+    hdrs_members = {**hdrs_main,
         "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
-        "X-GA": "v1 1", "X-GA-SV": str(int(time.time())), "X-Unity-Version": "2018.4.12f1",
+        "X-Unity-Version": "2018.4.12f1",
     }
     ssl_ctx = ssl.create_default_context()
     ssl_ctx.check_hostname = False
     ssl_ctx.verify_mode = ssl.CERT_NONE
+
     info, members = {}, []
+    hosts = [CLAN_API_HOST] + ([server_url] if server_url and server_url != CLAN_API_HOST else [])
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as sess:
-            async with sess.post(f"{server_url}/GetClanMainPageInfo", headers=headers, data=payload, ssl=ssl_ctx) as r:
-                if r.status == 200:
-                    raw = await r.read()
-                    g = _pb_fields(_pb_fields(raw).get(1, [b""])[0] or b"")
-                    if g:
-                        info = {
-                            "clan_id": _pb_int(g, 1, int(clan_id)), "name": _pb_str(g, 2),
-                            "level": _pb_int(g, 5), "capacity": _pb_int(g, 6),
-                            "member_count": _pb_int(g, 7),
-                            "total_glory": _pb_int(g, 36), "weekly_glory": _pb_int(g, 37),
-                        }
-            async with sess.post(f"{server_url}/GetClanMembers", headers=headers, data=payload, ssl=ssl_ctx) as r:
-                if r.status == 200:
-                    raw = await r.read()
-                    for m in _pb_fields(raw).get(1, []):
-                        if not isinstance(m, (bytes, bytearray)):
-                            continue
-                        mf = _pb_fields(m)
-                        basic = _pb_fields(mf.get(1, [b""])[0] or b"")
-                        uid = _pb_int(basic, 1)
-                        if uid:
-                            members.append({
-                                "uid": uid, "nickname": _pb_str(basic, 3), "level": _pb_int(basic, 6),
-                                "role": {3: "leader", 2: "co-leader"}.get(_pb_int(mf, 4, 1), "member"),
-                                "total_glory": _pb_int(mf, 10), "weekly_glory": _pb_int(mf, 11),
-                            })
+            for host in hosts:
+                if not info:
+                    try:
+                        async with sess.post(f"{host}/GetClanMainPageInfo", headers=hdrs_main, data=payload, ssl=ssl_ctx) as r:
+                            if r.status == 200:
+                                raw = await r.read()
+                                if raw and len(raw) >= 10:
+                                    g = _pb_fields(_pb_fields(raw).get(1, [b""])[0] or b"")
+                                    if g:
+                                        info = {
+                                            "clan_id": _pb_int(g, 1, int(clan_id)) or int(clan_id),
+                                            "name": _pb_str(g, 2), "leader_uid": _pb_int(g, 4),
+                                            "region": _pb_str(g, 13), "level": _pb_int(g, 5),
+                                            "capacity": _pb_int(g, 6), "member_count": _pb_int(g, 7),
+                                            "honor_points": _pb_int(g, 39),
+                                            "weekly_glory": _pb_int(g, 37), "total_glory": _pb_int(g, 36),
+                                        }
+                    except Exception as e:
+                        print(f"{Fore.YELLOW}[CLAN-INFO] main page {host}: {e}{Style.RESET_ALL}", flush=True)
+                if not members:
+                    try:
+                        async with sess.post(f"{host}/GetClanMembers", headers=hdrs_members, data=payload, ssl=ssl_ctx) as r:
+                            if r.status == 200:
+                                raw = await r.read()
+                                if raw and len(raw) >= 10:
+                                    for m in _pb_fields(raw).get(1, []):
+                                        if not isinstance(m, (bytes, bytearray)):
+                                            continue
+                                        mf = _pb_fields(m)
+                                        basic = _pb_fields(mf.get(1, [b""])[0] or b"")
+                                        uid = _pb_int(basic, 1)
+                                        if uid:
+                                            members.append({
+                                                "uid": uid, "nickname": _pb_str(basic, 3),
+                                                "region": _pb_str(basic, 5), "level": _pb_int(basic, 6),
+                                                "role": {3: "leader", 2: "co-leader"}.get(_pb_int(mf, 4, 1), "member"),
+                                                "total_glory": _pb_int(mf, 10), "weekly_glory": _pb_int(mf, 11),
+                                            })
+                    except Exception as e:
+                        print(f"{Fore.YELLOW}[CLAN-INFO] members {host}: {e}{Style.RESET_ALL}", flush=True)
+                if info and members:
+                    break
     except Exception as e:
         print(f"{Fore.RED}[CLAN-INFO] {e}{Style.RESET_ALL}", flush=True)
         return None
     if not info and not members:
         return None
+    if not info:       # main page failed: keep the card alive with what the member list tells us
+        info = {"clan_id": int(clan_id), "name": "", "leader_uid": 0, "region": "", "level": 0,
+                "capacity": 0, "member_count": len(members), "honor_points": 0,
+                "weekly_glory": sum(m["weekly_glory"] for m in members),
+                "total_glory": sum(m["total_glory"] for m in members)}
+    members.sort(key=lambda x: x["weekly_glory"], reverse=True)
+    info["member_count"] = len(members) or info.get("member_count", 0)
     info["members"] = members
     return info
 
@@ -4627,6 +4661,8 @@ class Squad:
                                 m["gained"] = max(0, m["total_glory"] - base)
                                 rows.append(m)
                         ci["bots"] = rows
+                        ci["has_bot"] = bool(rows)
+                        ci["bot_count"] = len(rows)
                         ci["bots_weekly"] = sum(m["weekly_glory"] for m in rows)
                         ci["bots_total"] = sum(m["total_glory"] for m in rows)
                         ci["bots_gained"] = sum(m["gained"] for m in rows)
