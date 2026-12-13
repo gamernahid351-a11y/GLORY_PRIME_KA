@@ -4242,6 +4242,40 @@ async def get_clan_info(jwt_token, server_url, release_version, clan_id):
     return info
 
 
+GUILD_CREDS = {}      # latest login creds of any bot -> lets guild info load even when a squad is stopped
+GUILDS = {}           # guild_id(str) -> {"info": clan dict|None, "at": ts, "err": str}
+GUILD_REFRESH_SEC = 120
+
+async def refresh_guild(gid):
+    gid = str(gid)
+    c = GUILD_CREDS.get("c")
+    ent = GUILDS.setdefault(gid, {"info": None, "at": 0, "err": ""})
+    if not c:
+        ent["err"] = "no bot logged in yet - start a squad once"
+        return ent
+    ci = await get_clan_info(c[0], c[1], c[2], gid)
+    if ci:
+        ci.pop("members", None)
+        ent["info"], ent["at"], ent["err"] = ci, time.time(), ""
+    else:
+        ent["err"] = "clan info request failed"
+    return ent
+
+async def refresh_all_guilds():
+    gids = {str(q.guild_id) for q in SQUADS.values()}
+    for g in gids:
+        try:
+            await refresh_guild(g)
+        except Exception as e:
+            print(f"[GUILD] {g}: {e}", flush=True)
+
+async def _guild_loop():
+    while True:
+        await refresh_all_guilds()
+        # no bot logged in yet -> retry quickly instead of waiting a full interval
+        await asyncio.sleep(GUILD_REFRESH_SEC if GUILD_CREDS.get("c") else 10)
+
+
 async def request_join_clan(clan_id, jwt_token, server_url, release_version):
     try:
         url = f"{server_url}/RequestJoinClan"
@@ -4400,6 +4434,7 @@ async def run_account(guest_uid, guest_password,
     print(f"{Fore.GREEN}[ACCOUNT:{guest_uid}] account_id={account_id} region={region}{Style.RESET_ALL}")
 
     shared.setdefault("creds", {})[guest_uid] = (jwt_token, server_url, release_version)
+    GUILD_CREDS["c"] = (jwt_token, server_url, release_version, time.time())
     await change_bio(bio_text, account_id, jwt_token, server_url, release_version)
     await choose_emote(default_emote_id, account_id, jwt_token, server_url, release_version)
     await give_account_newbie_roles(jwt_token, server_url, release_version)
@@ -4574,7 +4609,8 @@ class Squad:
             return None
 
     async def _clan_loop(self, shared):
-        """every 60 s: read the clan page, add up the glory of this squad's bots (bot1+bot2+bot3+bot4)."""
+        """every 2 min (or on manual refresh): read the clan page, add up the glory of this squad's bots."""
+        self.clan_kick = asyncio.Event()
         while True:
             try:
                 creds = shared.get("creds", {}).get(shared["leader_uid"])
@@ -4600,7 +4636,11 @@ class Squad:
                 raise
             except Exception as e:
                 print(f"[CLAN] error: {e}", flush=True)
-            await asyncio.sleep(60)
+            try:
+                await asyncio.wait_for(self.clan_kick.wait(), GUILD_REFRESH_SEC)
+            except asyncio.TimeoutError:
+                pass
+            self.clan_kick.clear()
 
     def feed(self, s):
         self._buf += s
@@ -4756,7 +4796,10 @@ class Squad:
             for uid, pwd in accounts
         ]
         self.glory_base = {}
-        asyncio.create_task(self._clan_loop(shared))
+        if getattr(self, "_clan_task", None) and not self._clan_task.done():
+            self._clan_task.cancel()
+        self._clan_task = asyncio.create_task(self._clan_loop(shared))
+        self.tasks.add(self._clan_task)
         self.phase = "running"
         self.started_at = time.time()
         print(f"[PANEL] running {len(tasks)} account(s) simultaneously | leader uid={accounts[0][0]} | guild={self.guild_id}")
@@ -5106,6 +5149,19 @@ async def h_stop(request):
     return _ok()
 
 
+async def h_guilds(request):
+    return _ok({"guilds": GUILDS, "server_time": time.time(), "every": GUILD_REFRESH_SEC})
+
+
+async def h_guilds_refresh(request):
+    await refresh_all_guilds()
+    for q in SQUADS.values():
+        k = getattr(q, "clan_kick", None)
+        if k:
+            k.set()
+    return _ok({"guilds": GUILDS, "server_time": time.time()})
+
+
 async def h_restart(request):
     sq = _get(request)
     if not sq:
@@ -5251,6 +5307,8 @@ def build_app():
     app.router.add_get("/favicon.ico", _icon_handler(64))
     app.router.add_get("/health", h_health)
     app.router.add_get("/api/squads", h_list)
+    app.router.add_get("/api/guilds", h_guilds)
+    app.router.add_post("/api/guilds/refresh", h_guilds_refresh)
     app.router.add_get("/api/settings", h_settings_get)
     app.router.add_post("/api/settings", h_settings_set)
     app.router.add_post("/api/squads", h_create)
@@ -5356,6 +5414,8 @@ async def manager_main(args):
         if not ssl_ctx and not ON_RAILWAY:
             print(f"{Fore.YELLOW}[WEB] note: PWA install / service worker need HTTPS (plain http://IP only "
                   f"works as a normal web page). Use --cert/--key or a Caddy/nginx proxy.{Style.RESET_ALL}")
+
+    asyncio.create_task(_guild_loop())   # guild info every GUILD_REFRESH_SEC
 
     # squads that were running before (or before a crash) come back automatically
     for sq in list(SQUADS.values()):
