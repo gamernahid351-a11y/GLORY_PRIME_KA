@@ -156,6 +156,31 @@
   .clan .gain span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px}
   .clan .tot{display:flex;gap:14px;font-size:11px;color:var(--mute);flex-wrap:wrap}
   .clan .tot b{color:var(--text)}
+
+  /* guild glory banner */
+  #guilds{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-bottom:16px}
+  .gl{position:relative;overflow:hidden;border-radius:18px;padding:16px 18px;border:1px solid rgba(250,204,21,.45);
+      background:radial-gradient(500px 220px at 85% -20%,rgba(250,204,21,.22),transparent 60%),
+                 radial-gradient(420px 220px at 0% 120%,rgba(124,58,237,.35),transparent 60%),rgba(16,12,32,.85);
+      box-shadow:0 0 26px rgba(250,204,21,.18),0 10px 30px rgba(0,0,0,.5)}
+  .gl::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.07) 50%,transparent 60%);
+      background-size:250% 100%;animation:sweep 5s linear infinite;pointer-events:none}
+  @keyframes sweep{from{background-position:150% 0}to{background-position:-100% 0}}
+  .gl .gt{display:flex;align-items:center;gap:12px}
+  .gl .em{width:48px;height:54px;display:grid;place-items:center;font-size:24px;border-radius:12px 12px 24px 24px;
+      background:linear-gradient(160deg,#fde68a,#f59e0b 55%,#b45309);box-shadow:0 0 18px rgba(250,204,21,.7);color:#3b2204}
+  .gl .gn{font-size:18px;font-weight:900;letter-spacing:.5px;color:#fff7d6;text-shadow:0 0 12px rgba(250,204,21,.7)}
+  .gl .gs{font-size:11px;color:var(--mute);letter-spacing:.8px;text-transform:uppercase}
+  .gl .big{margin:12px 0 4px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .gl .big b{font-size:38px;line-height:1;font-weight:900;color:#fde047;text-shadow:0 0 18px rgba(250,204,21,.9),0 0 40px rgba(245,158,11,.5)}
+  .gl .big span{font-size:12px;color:#fcd34d;letter-spacing:1.5px;text-transform:uppercase}
+  .gl .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0 12px}
+  .gl .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#fde047,#00f5d4);box-shadow:0 0 12px rgba(250,204,21,.8);transition:width .6s}
+  .gl .gg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+  .gl .gg div{background:rgba(6,6,16,.55);border:1px solid rgba(250,204,21,.18);border-radius:10px;padding:6px 2px}
+  .gl .gg b{display:block;font-size:15px;color:#fff}
+  .gl .gg span{font-size:9.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
+  @media(max-width:520px){.gl .gg{grid-template-columns:repeat(2,1fr)} #guilds{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -231,6 +256,7 @@
     <span style="color:var(--mute);font-size:12px">each squad is saved as <code>squads/&lt;guild&gt;_&lt;n&gt;.json</code></span>
   </div>
 
+  <section id="guilds"></section>
   <section class="grid" id="grid"></section>
   <div class="empty" id="empty" style="display:none">No squads yet. Enter a Guild ID above and press <b>Generate &amp; create</b>.</div>
 </main>
@@ -401,6 +427,39 @@ function updateCard(c, s){
 }
 
 /* ---------- refresh ---------- */
+function renderGuilds(squads){
+  const box = $('#guilds');
+  const G = new Map();
+  squads.forEach(s => {
+    let g = G.get(s.guild_id);
+    if (!g){ g = {id:s.guild_id, squads:0, running:0, bots:0, matches:0, gained:0, weekly:0, total:0, clan:null, at:0}; G.set(s.guild_id, g); }
+    g.squads++; g.matches += s.matches; g.bots += s.accounts.length;
+    if (['running','starting','restarting'].includes(s.status)) g.running++;
+    if (s.clan){
+      g.gained += s.clan.bots_gained || 0; g.weekly += s.clan.bots_weekly || 0; g.total += s.clan.bots_total || 0;
+      if ((s.clan.updated || 0) >= g.at){ g.at = s.clan.updated || 0; g.clan = s.clan; }
+    }
+  });
+  const n = v => Number(v || 0).toLocaleString();
+  const t = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  box.textContent = '';
+  G.forEach(g => {
+    const c = g.clan, el = t('div', 'gl');
+    const top = t('div', 'gt'), info = t('div');
+    info.append(t('div', 'gn', c && c.name ? c.name : 'Guild ' + g.id),
+                t('div', 'gs', 'ID ' + g.id + (c ? ' · Lv ' + (c.level || '?') + ' · ' + (c.member_count || 0) + '/' + (c.capacity || '?') + ' members' : ' · loading clan info…')));
+    top.append(t('div', 'em', '🏆'), info);
+    const big = t('div', 'big'); big.append(t('b', '', '+' + n(g.gained)), t('span', '', 'Glory gained'));
+    const share = c && c.weekly_glory ? Math.min(100, 100 * g.weekly / c.weekly_glory) : 0;
+    const bar = t('div', 'bar'), fill = t('i'); fill.style.width = share.toFixed(1) + '%';
+    fill.title = 'bots = ' + share.toFixed(1) + '% of clan weekly glory'; bar.appendChild(fill);
+    const gg = t('div', 'gg');
+    [['Bots weekly', g.weekly], ['Clan weekly', c && c.weekly_glory], ['Clan total', c && c.total_glory], ['Squads on', g.running + '/' + g.squads]].forEach(([l, v]) => {
+      const d = t('div'); d.append(t('b', '', typeof v === 'string' ? v : n(v)), t('span', '', l)); gg.appendChild(d);
+    });
+    el.append(top, big, bar, gg); box.appendChild(el);
+  });
+}
 async function refresh(){
   if (busy) return; busy = true;
   try {
@@ -419,6 +478,7 @@ async function refresh(){
     for (const [id, c] of cards){ if (!seen.has(id)){ c.el.remove(); cards.delete(id); } }
     $('#hTotal').textContent = j.squads.length; $('#hRun').textContent = run;
     $('#hMatch').textContent = match; $('#hUdp').textContent = udp;
+    renderGuilds(j.squads);
     $('#empty').style.display = j.squads.length ? 'none' : 'block';
   } catch(e){
     $('#conn').className = 'dot off'; $('#connTxt').textContent = 'offline';
