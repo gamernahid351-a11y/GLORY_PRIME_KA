@@ -1672,11 +1672,12 @@ async def process_game_udp(json_data, account_id, region, game_version, strongho
             cmd = dec.get("Cmd") or dec.get("Command")
             name = MESSAGE_ID_TO_NAME.get(cmd, f"CMD_{cmd}")
             if cmd in _MOVE_CMDS:
-                if cmd == 2012:
-                    c = _cmd_seen.get(2012, 0)
-                    _cmd_seen[2012] = c + 1
-                    if c >= 2 and c % 50 != 0:
-                        return
+                # per-packet prints block the single event loop (stdout pipe + squad log regex);
+                # with several parallel matches that starves every match's movement tick.
+                c = _cmd_seen.get(("m", cmd), 0)
+                _cmd_seen[("m", cmd)] = c + 1
+                if c >= 3 and c % 300 != 0:
+                    return
                 print(f"{Fore.CYAN}[UDP:{account_id}] ← RECV Cmd={cmd} ({name}) {len(data)}B oid={dec.get('OrderID')}{Style.RESET_ALL}")
             else:
                 c = _cmd_seen.get(cmd, 0)
