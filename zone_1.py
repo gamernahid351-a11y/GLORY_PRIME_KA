@@ -126,11 +126,11 @@ movement_type          = "zone_center"   # stay in the middle of the zone (other
 follow_distance        = 250.0
 SPIN_DEG_NORMAL        = 90.0
 SPIN_DEG_ENEMY         = 144.0
-ZONE_ORBIT_RADIUS      = 4000.0   # patrol circle around the zone centre (units are mm -> 4 m)
-ZONE_HOLD_FRACTION     = 0.25     # never patrol wider than 25% of the zone radius
-ZONE_MIN_HOLD          = 1500.0   # ...but never tighter than 1.5 m
-ZONE_RUSH_ENTER        = 1.6      # farther than hold_r*1.6 from centre -> run straight at it
-ZONE_RUSH_LEAVE        = 2.2      # hysteresis: once patrolling, only re-rush beyond hold_r*2.2
+ZONE_ORBIT_RADIUS      = 1200.0   # patrol circle around the zone centre (units are mm -> 4 m)
+ZONE_HOLD_FRACTION     = 0.05     # never patrol wider than 5% of the zone radius
+ZONE_MIN_HOLD          = 1000.0   # ...but never tighter than 1 m
+ZONE_RUSH_ENTER        = 2.5      # farther than hold_r*1.6 from centre -> run straight at it
+ZONE_RUSH_LEAVE        = 3.5      # hysteresis: once patrolling, only re-rush beyond hold_r*2.2
 ZONE_PRINT_GAP         = 2.0      # min seconds between INSIDE/OUTSIDE/MIDDLE terminal lines
 
 # anti-stuck (judged from the position the SERVER echoes back for us)
