@@ -139,6 +139,23 @@
   .toast{background:rgba(26,22,51,.95);box-shadow:var(--glow)}
   ::-webkit-scrollbar{width:9px;height:9px} ::-webkit-scrollbar-thumb{background:#4c3a8f;border-radius:9px}
   footer.brand{text-align:center;color:var(--mute);font-size:12px;letter-spacing:3px;padding:18px 0 30px;text-shadow:0 0 10px rgba(168,85,247,.6)}
+
+  /* clan info */
+  .clan{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:linear-gradient(135deg,rgba(124,58,237,.16),rgba(0,245,212,.07));
+        box-shadow:0 0 16px rgba(124,58,237,.2) inset;display:none;flex-direction:column;gap:8px}
+  .clan.show{display:flex}
+  .clan .ch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .clan .cn{font-weight:800;font-size:15px;color:#e9d5ff;text-shadow:0 0 10px rgba(192,132,252,.8)}
+  .clan .cm{font-size:11px;color:var(--mute);margin-left:auto}
+  .clan .bots{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12px}
+  .clan .bot{background:rgba(6,6,16,.6);border:1px solid var(--line);border-radius:8px;padding:3px 8px}
+  .clan .bot b{color:#00f5d4;margin-left:4px}
+  .clan .op{color:var(--mute)}
+  .clan .gain{display:flex;align-items:baseline;gap:8px}
+  .clan .gain big{font-size:24px;font-weight:900;color:#00f5d4;text-shadow:0 0 14px rgba(0,245,212,.8)}
+  .clan .gain span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px}
+  .clan .tot{display:flex;gap:14px;font-size:11px;color:var(--mute);flex-wrap:wrap}
+  .clan .tot b{color:var(--text)}
 </style>
 </head>
 <body>
@@ -322,8 +339,35 @@ function buildCard(id){
   });
   acts.append(bStart, bStop, bRe, bLog, bDel);
 
-  el.append(top, gr, accs, stats, err, acts);
-  return {el, refs:{pill, gi, accs, sv, err, bStart, bStop, bRe}};
+  const clan = document.createElement('div'); clan.className = 'clan';
+  el.append(top, gr, accs, clan, stats, err, acts);
+  return {el, refs:{pill, gi, accs, clan, sv, err, bStart, bStop, bRe}};
+}
+function renderClan(box, c){
+  if (!c){ box.className = 'clan'; return; }
+  const n = v => Number(v || 0).toLocaleString();
+  const t = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  box.className = 'clan show'; box.textContent = '';
+  const h = t('div', 'ch');
+  h.append(t('span', 'cn', '🛡 ' + (c.name || ('Clan ' + c.clan_id))),
+           t('span', 'cm', 'Lv ' + (c.level || '?') + ' · ' + (c.member_count || 0) + '/' + (c.capacity || '?') + ' members'));
+  const bots = t('div', 'bots');
+  (c.bots || []).forEach((b, i) => {
+    if (i) bots.appendChild(t('span', 'op', '+'));
+    const d = t('span', 'bot', b.nickname || b.uid);
+    d.title = 'uid ' + b.uid + ' · total ' + n(b.total_glory) + ' · weekly ' + n(b.weekly_glory);
+    d.appendChild(t('b', '', '+' + n(b.gained)));
+    bots.appendChild(d);
+  });
+  if (!(c.bots || []).length) bots.appendChild(t('span', 'op', 'bots not in this clan yet'));
+  else { bots.appendChild(t('span', 'op', '=>')); }
+  const g = t('div', 'gain');
+  g.append(t('big', '', '+' + n(c.bots_gained)), t('span', '', 'glory gained (this run)'));
+  const tot = t('div', 'tot');
+  [['Bots weekly', c.bots_weekly], ['Bots total', c.bots_total], ['Clan weekly', c.weekly_glory], ['Clan total', c.total_glory]].forEach(([l, v]) => {
+    const x = t('span', '', l + ' '); x.appendChild(t('b', '', n(v))); tot.appendChild(x);
+  });
+  box.append(h, bots, g, tot);
 }
 function updateCard(c, s){
   const r = c.refs;
@@ -343,6 +387,7 @@ function updateCard(c, s){
     r.accs.appendChild(d);
   });
   if (!s.accounts.length){ const e = document.createElement('span'); e.style.color = 'var(--mute)'; e.textContent = s.status === 'generating' ? 'generating accounts…' : 'no accounts'; r.accs.appendChild(e); }
+  renderClan(r.clan, s.clan);
   r.sv.matches.textContent = s.matches;
   r.sv.udp.textContent = s.udp_active;
   r.sv.cycles.textContent = s.cycles;

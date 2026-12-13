@@ -4159,6 +4159,89 @@ async def select_preset_loadout(jwt_token, server_url, release_version):
         return None
 
 
+# ---------- clan info (name, level, glory) ----------
+def _pb_fields(data):
+    """minimal protobuf reader: {field: [value, ...]}; varints -> int, length-delimited -> bytes."""
+    out, p, n = {}, 0, len(data)
+    while p < n:
+        try:
+            tag, p = _rd_varint(data, p)
+            fn, wt = tag >> 3, tag & 7
+            if wt == 0:
+                v, p = _rd_varint(data, p)
+            elif wt == 2:
+                ln, p = _rd_varint(data, p)
+                v = bytes(data[p:p + ln]); p += ln
+            elif wt == 1:
+                v = data[p:p + 8]; p += 8
+            elif wt == 5:
+                v = data[p:p + 4]; p += 4
+            else:
+                break
+        except Exception:
+            break
+        out.setdefault(fn, []).append(v)
+    return out
+
+def _pb_int(f, k, d=0):
+    v = f.get(k, [d])[0]
+    return v if isinstance(v, int) else d
+
+def _pb_str(f, k):
+    v = f.get(k, [b""])[0]
+    return v.decode("utf-8", "replace") if isinstance(v, (bytes, bytearray)) else str(v)
+
+async def get_clan_info(jwt_token, server_url, release_version, clan_id):
+    """GetClanMainPageInfo + GetClanMembers -> {clan fields, members:[...]} or None."""
+    payload = encrypt_aes(encode_protobuf({"1": int(clan_id), "2": 1}))
+    headers = {
+        "Accept": "*/*", "Authorization": f"Bearer {jwt_token}",
+        "Content-Type": "application/x-www-form-urlencoded",
+        "ReleaseVersion": str(release_version),
+        "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
+        "X-GA": "v1 1", "X-GA-SV": str(int(time.time())), "X-Unity-Version": "2018.4.12f1",
+    }
+    ssl_ctx = ssl.create_default_context()
+    ssl_ctx.check_hostname = False
+    ssl_ctx.verify_mode = ssl.CERT_NONE
+    info, members = {}, []
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as sess:
+            async with sess.post(f"{server_url}/GetClanMainPageInfo", headers=headers, data=payload, ssl=ssl_ctx) as r:
+                if r.status == 200:
+                    raw = await r.read()
+                    g = _pb_fields(_pb_fields(raw).get(1, [b""])[0] or b"")
+                    if g:
+                        info = {
+                            "clan_id": _pb_int(g, 1, int(clan_id)), "name": _pb_str(g, 2),
+                            "level": _pb_int(g, 5), "capacity": _pb_int(g, 6),
+                            "member_count": _pb_int(g, 7),
+                            "total_glory": _pb_int(g, 36), "weekly_glory": _pb_int(g, 37),
+                        }
+            async with sess.post(f"{server_url}/GetClanMembers", headers=headers, data=payload, ssl=ssl_ctx) as r:
+                if r.status == 200:
+                    raw = await r.read()
+                    for m in _pb_fields(raw).get(1, []):
+                        if not isinstance(m, (bytes, bytearray)):
+                            continue
+                        mf = _pb_fields(m)
+                        basic = _pb_fields(mf.get(1, [b""])[0] or b"")
+                        uid = _pb_int(basic, 1)
+                        if uid:
+                            members.append({
+                                "uid": uid, "nickname": _pb_str(basic, 3), "level": _pb_int(basic, 6),
+                                "role": {3: "leader", 2: "co-leader"}.get(_pb_int(mf, 4, 1), "member"),
+                                "total_glory": _pb_int(mf, 10), "weekly_glory": _pb_int(mf, 11),
+                            })
+    except Exception as e:
+        print(f"{Fore.RED}[CLAN-INFO] {e}{Style.RESET_ALL}", flush=True)
+        return None
+    if not info and not members:
+        return None
+    info["members"] = members
+    return info
+
+
 async def request_join_clan(clan_id, jwt_token, server_url, release_version):
     try:
         url = f"{server_url}/RequestJoinClan"
@@ -4316,6 +4399,7 @@ async def run_account(guest_uid, guest_password,
 
     print(f"{Fore.GREEN}[ACCOUNT:{guest_uid}] account_id={account_id} region={region}{Style.RESET_ALL}")
 
+    shared.setdefault("creds", {})[guest_uid] = (jwt_token, server_url, release_version)
     await change_bio(bio_text, account_id, jwt_token, server_url, release_version)
     await choose_emote(default_emote_id, account_id, jwt_token, server_url, release_version)
     await give_account_newbie_roles(jwt_token, server_url, release_version)
@@ -4479,6 +4563,8 @@ class Squad:
         self.udp_ended  = 0
         self.cycles     = 0      # team-flow cycles
         self.acc_state  = {}     # uid -> live / failed
+        self.clan       = None   # latest clan info + bot glory (see _clan_loop)
+        self.glory_base = {}     # bot uid -> total glory when first seen this run
 
     @property
     def leader_real_id(self):
@@ -4486,6 +4572,35 @@ class Squad:
             return int(self.accounts[0].get("account_id"))
         except Exception:
             return None
+
+    async def _clan_loop(self, shared):
+        """every 60 s: read the clan page, add up the glory of this squad's bots (bot1+bot2+bot3+bot4)."""
+        while True:
+            try:
+                creds = shared.get("creds", {}).get(shared["leader_uid"])
+                bots = {int(v) for v in shared["account_id_map"].values() if v}
+                if creds and bots:
+                    ci = await get_clan_info(creds[0], creds[1], creds[2], self.guild_id)
+                    if ci:
+                        rows = []
+                        for m in ci.pop("members"):
+                            if m["uid"] in bots:
+                                base = self.glory_base.setdefault(m["uid"], m["total_glory"])
+                                m["gained"] = max(0, m["total_glory"] - base)
+                                rows.append(m)
+                        ci["bots"] = rows
+                        ci["bots_weekly"] = sum(m["weekly_glory"] for m in rows)
+                        ci["bots_total"] = sum(m["total_glory"] for m in rows)
+                        ci["bots_gained"] = sum(m["gained"] for m in rows)
+                        ci["updated"] = time.time()
+                        self.clan = ci
+                        print(f"[CLAN] {ci.get('name')} | lvl {ci.get('level')} | bots {len(rows)} | "
+                              f"gained {ci['bots_gained']:,} | weekly {ci['bots_weekly']:,}", flush=True)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                print(f"[CLAN] error: {e}", flush=True)
+            await asyncio.sleep(60)
 
     def feed(self, s):
         self._buf += s
@@ -4552,6 +4667,7 @@ class Squad:
             "restarts": self.restarts,
             "uptime": int(time.time() - self.started_at) if (self.alive and self.started_at) else 0,
             "log_seq": self.seq, "created": self.created,
+            "clan": self.clan,
         }
 
     # ---------- run control ----------
@@ -4639,6 +4755,8 @@ class Squad:
             asyncio.create_task(run_account(uid, pwd, gv, rv, lu, g1, vs, f106, shared))
             for uid, pwd in accounts
         ]
+        self.glory_base = {}
+        asyncio.create_task(self._clan_loop(shared))
         self.phase = "running"
         self.started_at = time.time()
         print(f"[PANEL] running {len(tasks)} account(s) simultaneously | leader uid={accounts[0][0]} | guild={self.guild_id}")
