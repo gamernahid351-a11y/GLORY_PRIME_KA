@@ -252,6 +252,8 @@
   <div class="toolbar">
     <button id="btnStartAll">▶ Start all</button>
     <button id="btnStopAll" class="danger">■ Stop all</button>
+    <button id="btnGuildRefresh">⟳ Refresh guild info</button>
+    <span id="guildAt" style="color:var(--mute);font-size:12px"></span>
     <span class="sp"></span>
     <span style="color:var(--mute);font-size:12px">each squad is saved as <code>squads/&lt;guild&gt;_&lt;n&gt;.json</code></span>
   </div>
@@ -427,6 +429,7 @@ function updateCard(c, s){
 }
 
 /* ---------- refresh ---------- */
+let GCACHE = {};
 function renderGuilds(squads){
   const box = $('#guilds');
   const G = new Map();
@@ -444,10 +447,10 @@ function renderGuilds(squads){
   const t = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   box.textContent = '';
   G.forEach(g => {
-    const c = g.clan, el = t('div', 'gl');
+    const gc = GCACHE[g.id], c = (gc && gc.info) ? Object.assign({}, g.clan || {}, gc.info) : g.clan, el = t('div', 'gl');
     const top = t('div', 'gt'), info = t('div');
     info.append(t('div', 'gn', c && c.name ? c.name : 'Guild ' + g.id),
-                t('div', 'gs', 'ID ' + g.id + (c ? ' · Lv ' + (c.level || '?') + ' · ' + (c.member_count || 0) + '/' + (c.capacity || '?') + ' members' : ' · loading clan info…')));
+                t('div', 'gs', 'ID ' + g.id + (c ? ' · Lv ' + (c.level || '?') + ' · ' + (c.member_count || 0) + '/' + (c.capacity || '?') + ' members' : ' · ' + (gc && gc.err ? gc.err : 'loading clan info…'))));
     top.append(t('div', 'em', '🏆'), info);
     const big = t('div', 'big'); big.append(t('b', '', '+' + n(g.gained)), t('span', '', 'Glory gained'));
     const share = c && c.weekly_glory ? Math.min(100, 100 * g.weekly / c.weekly_glory) : 0;
@@ -460,6 +463,18 @@ function renderGuilds(squads){
     el.append(top, big, bar, gg); box.appendChild(el);
   });
 }
+async function loadGuilds(force){
+  try {
+    const j = await api(force ? '/api/guilds/refresh' : '/api/guilds', force ? {method:'POST'} : undefined);
+    GCACHE = j.guilds || {};
+    const at = Math.max(0, ...Object.values(GCACHE).map(x => x.at || 0));
+    $('#guildAt').textContent = at ? 'updated ' + new Date(at*1000).toLocaleTimeString() + ' · auto every 2 min' : 'auto every 2 min';
+  } catch(e){}
+}
+$('#btnGuildRefresh').onclick = async () => {
+  const b = $('#btnGuildRefresh'); b.disabled = true; b.textContent = '⟳ Refreshing…';
+  await loadGuilds(true); await refresh(); b.disabled = false; b.textContent = '⟳ Refresh guild info';
+};
 async function refresh(){
   if (busy) return; busy = true;
   try {
@@ -613,6 +628,7 @@ $('#btnSave').onclick = () => act('Settings saved', () => api('/api/settings', {
 refresh();
 loadSettings();
 setInterval(refresh, 2000);
+loadGuilds(); setInterval(loadGuilds, 15000);
 })();
 </script>
 </body>
