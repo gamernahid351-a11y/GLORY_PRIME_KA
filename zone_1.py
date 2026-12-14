@@ -4462,7 +4462,7 @@ ON_RAILWAY         = bool(os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.ge
 DATA_DIR            = (os.environ.get("ZONE_DATA_DIR") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
                        or os.path.dirname(os.path.abspath(__file__)))
 SQUADS_DIR          = os.path.join(DATA_DIR, "squads")   # one json file per squad
-GEN_API_URL         = "https://gen-api-rdy.onrender.com/mehedi"
+GEN_API_URL         = os.environ.get("GEN_API_URL") or "http://45.156.84.53:5000/mehedi"
 GEN_REGION          = "bd"
 ACCOUNTS_PER_SQUAD  = 4                              # gen=4 -> leader + 3 guests
 WEB_HOST            = os.environ.get("ZONE_HOST", "0.0.0.0")      # 127.0.0.1 = only reachable from the VPS itself
