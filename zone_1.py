@@ -162,6 +162,8 @@ def get_default_pos(ms):
 
 MOVE_HZ = SEND_HZ
 DASH_VEL = 500
+POSE_STANDING = 5   # pose code sent when standing
+POSE_DASHING  = 3   # pose code sent when dashing/moving
 STEP_PER_TICK = MOVE_STEP
 STICK_DIST = MOVE_ARRIVE_DIST
 CHASE_Y_LERP = MOVE_CLIMB_RATE
@@ -1129,7 +1131,7 @@ async def move_send_position_async(ms, old_pos, new_pos, yaw, now, sock, addr, u
         rot  = (int(ux * 100), 0, int(uz * 100))
         tdir = (int(ux * 100), int(uz * 100))
         aim  = (ux, 0.0, uz)
-        pose = 4  # DASHING
+        pose = POSE_DASHING
         state = 0
     else:
         rad = math.radians(yaw)
@@ -1138,7 +1140,7 @@ async def move_send_position_async(ms, old_pos, new_pos, yaw, now, sock, addr, u
         rot  = (int(fx * 100), 0, int(fz * 100))
         tdir = (int(fx * 100), int(fz * 100))
         aim  = (fx, 0.0, fz)
-        pose = 7  # STANDING
+        pose = POSE_STANDING
         state = 0
     body = build_player_state_2001(
         pid   = move_pid(ms),
@@ -1828,7 +1830,7 @@ async def process_game_udp(json_data, account_id, region, game_version, strongho
                 rot    = (int(ux * 100), 0, int(uz * 100))
                 tdir   = (int(ux * 100), int(uz * 100))
                 aim    = (ux, 0.0, uz)
-                pose   = 4   # PHYSX_POSE_DASHING (was 7 — server ignored)
+                pose   = POSE_DASHING
                 state  = 0
             else:
                 rad = math.radians(yaw)
@@ -1837,7 +1839,7 @@ async def process_game_udp(json_data, account_id, region, game_version, strongho
                 rot    = (int(fx * 100), 0, int(fz * 100))
                 tdir   = (int(fx * 100), int(fz * 100))
                 aim    = (fx, 0.0, fz)
-                pose   = 0   # PHYSX_POSE_STANDING (was 4)
+                pose   = POSE_STANDING
                 state  = 0
             body = build_player_state_2001(
                 pid   = move_pid(ms),
